@@ -90,4 +90,16 @@ export class ProductsService {
       },
     });
   }
+
+  async remove(id: string) {
+    await this.findOne(id);
+
+    await this.prisma.product.delete({
+      where: { id },
+    });
+
+    return {
+      success: true,
+    };
+  }
 }
