@@ -70,24 +70,48 @@ export class ProductsService {
   async update(id: string, dto: UpdateProductDto) {
     await this.findOne(id);
 
-    return this.prisma.product.update({
-      where: { id },
-      data: {
-        ...(dto.name !== undefined && {
-          name: dto.name,
-          slug: createSlug(dto.name),
-        }),
-        ...(dto.description !== undefined && {
-          description: dto.description,
-        }),
-        ...(dto.isPublished !== undefined && {
-          isPublished: dto.isPublished,
-        }),
-      },
-      include: {
-        images: true,
-        variants: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.images) {
+        await tx.productImage.deleteMany({
+          where: { productId: id },
+        });
+      }
+
+      if (dto.variants) {
+        await tx.productVariant.deleteMany({
+          where: { productId: id },
+        });
+      }
+
+      return tx.product.update({
+        where: { id },
+        data: {
+          ...(dto.name !== undefined && {
+            name: dto.name,
+            slug: createSlug(dto.name),
+          }),
+          ...(dto.description !== undefined && {
+            description: dto.description,
+          }),
+          ...(dto.isPublished !== undefined && {
+            isPublished: dto.isPublished,
+          }),
+          ...(dto.images && {
+            images: {
+              create: dto.images.map(({ id: _id, ...image }) => image),
+            },
+          }),
+          ...(dto.variants && {
+            variants: {
+              create: dto.variants.map(({ id: _id, ...variant }) => variant),
+            },
+          }),
+        },
+        include: {
+          images: true,
+          variants: true,
+        },
+      });
     });
   }
 
